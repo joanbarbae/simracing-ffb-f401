@@ -18,6 +18,7 @@ Volante de simulación con force feedback casero:
 | `firmware/bin/` | Firmware compilado (`.hex` / `.bin`) listo para cargar |
 | `firmware/openffboard-f401ce/` | Patch del target `F401CE_BLACKPILL` sobre OpenFFBoard + `build.sh` para recompilarlo |
 | `bringup/ffb_v1_bringup/` | Sketch Arduino (STM32duino) de pruebas: giro, encoder, límites de PWM y paro de emergencia |
+| `cad/` | Piezas imprimibles en 3D (OpenSCAD + STL): poleas, placas, base, soportes del motor y del encoder, volante y caja de electrónica. Ver [`cad/README.md`](cad/README.md) |
 
 ## Cableado (el mismo para el sketch y para el firmware)
 
@@ -56,7 +57,7 @@ cd firmware/openffboard-f401ce
 
 - GT2 de 10 mm, 16T/80T: distancia entre ejes de **89,7 mm** con correa cerrada de **280 mm**. Con 300 mm: 99,9 mm.
 - GT2 de 10 mm, 20T/80T: **87,9 mm** con 280 mm. Con 300 mm: 98,1 mm.
-- Haz los agujeros del soporte del motor ovalados, ±4 mm, para tensar la correa.
+- El diseño de [`cad/`](cad/README.md) usa 20T/80T, correa de 280 mm, eje de 12 mm cortado a 141,5 mm y rodamientos 6001-2RS. El motor se tensa con ranuras de ±5 mm.
 
 ## Seguridad
 
