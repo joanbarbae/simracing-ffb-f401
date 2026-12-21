@@ -9,18 +9,31 @@
 motor_d        = 36;    // Diámetro de la carcasa del motor Johnson (550 ≈ 36, 775 ≈ 42)
 motor_len      = 60;    // Longitud de la carcasa (cara frontal a tapa trasera)
 motor_shaft_d  = 3.17;  // Diámetro del eje del motor (3.17 o 5)
+motor_shaft_len = 12;   // Lo que sobresale el eje del motor (sin piñón). Si es >= 22 la polea lleva buje y prisionero
 mt6701_pcb     = [20, 20]; // Tamaño de la placa del encoder MT6701 (ancho, alto)
 mt6701_holes_dx = 0;    // Separación de sus 2 agujeros de montaje (0 = sin tornillos, se pega)
 mt6701_chip_h  = 1.0;   // Altura del chip sobre la PCB
 pcb_t          = 1.6;   // Grosor de la PCB del encoder
 
-// ---------- Transmisión GT2 ----------
-motor_teeth    = 20;    // 20 (4:1) o 16 (5:1)
+// ---------- Transmisión GT2: dos etapas, 15:1 ----------
+// Etapa 1: motor 16T -> 72T (polea doble, eje intermedio)   = 4.5:1
+// Etapa 2: 24T (polea doble) -> 80T (eje del volante)       = 3.33:1
+motor_teeth    = 16;
+mid_big_teeth  = 72;
+mid_small_teeth = 24;
 wheel_teeth    = 80;
-belt_len       = 280;   // Correa cerrada GT2 (mm)
+belt1_len      = 200;   // Correa cerrada GT2 de la etapa 1 (motor)
+belt2_len      = 200;   // Correa cerrada GT2 de la etapa 2 (volante)
 belt_w         = 10;
 tooth_tol      = 0.05;  // Holgura del diente impreso (aumentar si la correa entra justa)
-tension_slot   = 5;     // Recorrido ± del motor para tensar
+tension_slot   = 5;     // Recorrido ± del motor para tensar la etapa 1
+mid_slot_down  = 4;     // Recorrido del eje intermedio hacia abajo (tensa la etapa 2)
+mid_slot_up    = 1.5;   // ... y hacia arriba (poco: la polea doble queda cerca del buje de la 80T)
+
+// ---------- Eje intermedio (fijo) ----------
+mid_axle_d     = 8;     // Tornillo M8 x 90 (DIN 931, con caña lisa) o varilla lisa de 8 mm
+mid_brg_od     = 22;    // Rodamiento 608 (patinete): 8 x 22 x 7
+mid_brg_w      = 7;
 
 // ---------- Eje del volante y rodamientos ----------
 shaft_d        = 12;
@@ -28,15 +41,15 @@ bore_fit       = 0.15;  // Holgura de agujeros que abrazan el eje (12 + 0.15)
 brg_od         = 28;    // Rodamiento 6001-2RS: 12 x 28 x 8
 brg_w          = 8;
 brg_fit        = 0.15;  // Ajuste del alojamiento (28 + 0.15). Bajar a 0.05 si queda flojo
-collar_w       = 10;    // Anillo de retención de 12 mm (ancho)
+collar_w       = 10;    // Anillo de retención de 12 mm (comprado o impreso: shaft_collar)
 washer_t       = 2;     // Arandela impresa entre anillo y rodamiento
 
 // ---------- Estructura ----------
 plate_t        = 10;    // Grosor de las placas
 plate_gap      = 50;    // Hueco interior entre placas
 plate_w        = 110;
-shaft_z        = 135;   // Altura del eje del volante sobre la base
-plate_h        = 175;
+shaft_z        = 145;   // Altura del eje del volante sobre la base
+plate_h        = 185;
 foot_len       = 25;    // Pie de las placas (atornillado a la base)
 foot_t         = 6;
 base_t         = 8;

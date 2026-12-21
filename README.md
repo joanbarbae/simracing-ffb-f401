@@ -5,7 +5,7 @@ Volante de simulación con force feedback casero:
 - **Microcontrolador:** WeAct Black Pill STM32F401CEU6
 - **Driver de motor:** BTS7960 (IBT-2) en modo dual PWM
 - **Motor:** Johnson de 14,4 V (de taladro) a 12 V
-- **Transmisión:** correa GT2 de 10 mm, 20T/80T (4:1) o 16T/80T (5:1)
+- **Transmisión:** dos etapas GT2 de 10 mm, 16T→72T y 24T→80T (**15:1**), dos correas cerradas de 200 mm
 - **Encoder:** magnético MT6701 (salida ABZ) en el eje del volante
 - **Firmware:** OpenFFBoard adaptado a la F401CE (port no oficial)
 
@@ -55,9 +55,9 @@ cd firmware/openffboard-f401ce
 
 ## Mecánica
 
-- GT2 de 10 mm, 16T/80T: distancia entre ejes de **89,7 mm** con correa cerrada de **280 mm**. Con 300 mm: 99,9 mm.
-- GT2 de 10 mm, 20T/80T: **87,9 mm** con 280 mm. Con 300 mm: 98,1 mm.
-- El diseño de [`cad/`](cad/README.md) usa 20T/80T, correa de 280 mm, eje de 12 mm cortado a 141,5 mm y rodamientos 6001-2RS. El motor se tensa con ranuras de ±5 mm.
+- Con una sola etapa (4:1 o 5:1) el motor de taladro se queda corto: da unos 0,07 N·m por cada 10 A en su eje. Por eso la V1 usa **15:1** en dos etapas, que da unos 0,9 N·m continuos y 2,2 N·m de pico en el volante.
+- Etapa 1: 16T→72T, correa de 200 mm, **53,0 mm** entre ejes. Etapa 2: 24T→80T, correa de 200 mm, **44,4 mm** entre ejes.
+- Detalles, piezas y montaje en [`cad/`](cad/README.md): eje de 12 mm cortado a 141,5 mm con rodamientos 6001-2RS, y eje intermedio fijo M8 con 2 rodamientos 608.
 
 ## Seguridad
 

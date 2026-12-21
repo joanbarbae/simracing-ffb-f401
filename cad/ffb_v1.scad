@@ -1,5 +1,5 @@
 // =====================================================================
-//  FFB V1 - Base de volante con motor Johnson, correa GT2 y eje de 12 mm
+//  FFB V1 - Base de volante con motor Johnson, dos etapas GT2 (15:1) y eje de 12 mm
 //  OpenSCAD 2021.01+.  Parámetros en ffb_v1_params.scad
 //
 //  Uso:  openscad -D 'part="pulley_80t"' -o pulley_80t.stl ffb_v1.scad
@@ -8,7 +8,7 @@
 // =====================================================================
 include <ffb_v1_params.scad>
 
-part = "assembly";
+part = "assembly";  // ver lista al final
 
 // ---------------------------------------------------------------------
 //  Cálculos derivados
@@ -22,9 +22,12 @@ function cd_solve(L, d, D, lo, hi, n) = n == 0 ? (lo + hi) / 2 :
     let(m = (lo + hi) / 2)
     belt_L(m, d, D) < L ? cd_solve(L, d, D, m, hi, n - 1) : cd_solve(L, d, D, lo, m, n - 1);
 
-center_dist = cd_solve(belt_len, gt2_pd(motor_teeth), gt2_pd(wheel_teeth),
-                       gt2_pd(wheel_teeth) / 2 + 1, belt_len / 2, 60);
-motor_z = shaft_z - center_dist;
+function cdist(L, z1, z2) = cd_solve(L, gt2_pd(z1), gt2_pd(z2), gt2_pd(z2) / 2 + 1, L / 2, 60);
+C2 = cdist(belt2_len, mid_small_teeth, wheel_teeth);   // eje del volante <-> eje intermedio
+C1 = cdist(belt1_len, motor_teeth, mid_big_teeth);     // eje intermedio <-> motor
+z_mid   = shaft_z - C2;
+motor_z = z_mid - C1;
+ratio   = (mid_big_teeth / motor_teeth) * (wheel_teeth / mid_small_teeth);
 
 // Posiciones a lo largo del eje (Y)
 Y_front_in  = plate_t;
@@ -44,16 +47,21 @@ Y_hub_front = Y_hub_back - hub_len;
 shaft_front = Y_hub_front + 0.5;
 shaft_len   = shaft_rear - shaft_front;
 
-spacer_xy   = [[-45, 155], [45, 155], [-45, 95], [45, 95]];  // (X, Z) varillas M5
+spacer_xy   = [[-45, plate_h - 20], [45, plate_h - 20], [-45, 95], [45, 95]];  // (X, Z) varillas M5
 foot_hole_x = 35;
 foot_hole_off = foot_len / 2 + 2;            // desde la cara exterior de la placa
 enc_insert_x = 25;
 
-echo(str("Distancia entre ejes = ", center_dist, " mm (correa ", belt_len, " mm, ",
-         motor_teeth, "T/", wheel_teeth, "T)"));
-echo(str("Altura del eje del motor = ", motor_z, " mm sobre la base"));
+echo(str("Reducción total = ", ratio, ":1"));
+echo(str("Etapa 1: ", motor_teeth, "T/", mid_big_teeth, "T, correa ", belt1_len, " mm, distancia entre ejes = ", C1, " mm"));
+echo(str("Etapa 2: ", mid_small_teeth, "T/", wheel_teeth, "T, correa ", belt2_len, " mm, distancia entre ejes = ", C2, " mm"));
+echo(str("Alturas sobre la base: volante ", shaft_z, ", intermedio ", z_mid, ", motor ", motor_z));
 echo(str("Eje del volante: cortar a ", shaft_len, " mm"));
-echo(str("Plano de la correa en Y = ", belt_y, " mm"));
+echo(str("Planos de correa en Y: etapa 1 = ", belt1_y, ", etapa 2 = ", belt2_y));
+echo(str("Holguras: buje 80T - polea 72T = ", C2 - 16 - (gt2_od(mid_big_teeth) + 3) / 2,
+         " mm; cuello - polea 80T = ", C2 - cp_neck_d / 2 - (gt2_od(wheel_teeth) + 3) / 2, " mm"));
+assert(motor_z - tension_slot - 35 >= foot_t + 1, "El motor queda demasiado bajo: sube shaft_z");
+assert(Y_80_base + pulley_body_h(wheel_teeth) + hub80_h <= Y_rear_in - 1, "El buje de la 80T choca con la placa trasera");
 
 // ---------------------------------------------------------------------
 //  Utilidades
@@ -123,8 +131,16 @@ module gt2_body(z) {
 hub80_d = 32;
 hub80_h = 28;
 teeth_mid = 1.5 + (belt_w + 1) / 2;   // centro del dentado desde la base de la polea
-// Plano de la correa: el buje de la 80T mira hacia la placa frontal y queda a 2 mm de ella
-belt_y = Y_front_in + 2 + pulley_body_h(wheel_teeth) + hub80_h - teeth_mid;
+
+// Polea doble del eje intermedio (72T + 24T), entre dos arandelas de 2 mm con 0.5 mm de juego
+cp_len     = plate_gap - 2 * washer_t - 0.5;
+Y_cp_front = Y_front_in + washer_t;
+Y_cp_rear  = Y_cp_front + cp_len;
+cp_neck_d  = 28.6;
+belt1_y = Y_cp_rear - teeth_mid;                                   // etapa 1 (72T, cerca de la placa trasera)
+belt2_y = Y_cp_front + 0.8 + 2.25 + (belt_w + 1) / 2;              // etapa 2 (24T, cerca de la delantera)
+// La 80T va con la pestaña plana hacia delante y el buje hacia atrás
+Y_80_base = belt2_y - teeth_mid;
 module pulley_80t() {
     hb = pulley_body_h(wheel_teeth);
     difference() {
@@ -137,8 +153,25 @@ module pulley_80t() {
     }
 }
 
-// Polea del motor (16T o 20T). Mejor usar una de aluminio; esta es la alternativa impresa.
+// Polea del motor. Los motores de taladro suelen tener solo ~12 mm de eje: en ese caso
+// la polea no lleva buje y se monta a presión sobre el eje limado en D, con epoxi
+// (el par en el eje del motor es pequeño, < 0.2 N·m).
+motor_pulley_hub = motor_shaft_len >= pulley_body_h(motor_teeth) + 6;
 module pulley_motor(z = motor_teeth) {
+    if (motor_pulley_hub) pulley_motor_hub(z); else pulley_motor_press(z);
+}
+module pulley_motor_press(z) {
+    bore = motor_shaft_d + 0.05;
+    difference() {
+        gt2_body(z);
+        difference() {
+            translate([0, 0, -1]) cylinder(d = bore, h = 100);
+            translate([bore / 2 - 0.4, -5, -2]) cube([10, 10, 104]);
+        }
+        translate([0, 0, -0.01]) cylinder(d1 = bore + 0.8, d2 = bore, h = 0.4);  // chaflán de entrada
+    }
+}
+module pulley_motor_hub(z) {
     hb = pulley_body_h(z);
     bore = motor_shaft_d + 0.15;
     fd = gt2_od(z) + 3;
@@ -162,6 +195,32 @@ module pulley_motor(z = motor_teeth) {
     }
 }
 
+// Polea doble del eje intermedio: 72T (abajo, con 2 rodamientos 608) + cuello + 24T arriba.
+// Gira sobre un eje fijo M8. El par pasa de la 72T a la 24T por el plástico, no por el eje.
+// Orientación de impresión: 72T sobre la cama. En el conjunto z=0 mira hacia la placa trasera.
+module pulley_72t_24t() {
+    hb  = pulley_body_h(mid_big_teeth);
+    hs  = pulley_body_h(mid_small_teeth);
+    z24 = cp_len - hs;                     // inicio del cuerpo de la 24T
+    seat = mid_brg_od + brg_fit;
+    s2_top = z24 - (19 - (mid_axle_d + 0.6)) / 2;   // el cono de 45° termina donde empieza la 24T
+    difference() {
+        union() {
+            gt2_body(mid_big_teeth);
+            translate([0, 0, hb - 0.01]) cylinder(d = cp_neck_d, h = z24 - hb + 0.02);
+            translate([0, 0, z24]) gt2_body(mid_small_teeth);
+        }
+        // rodamiento 1 (cara trasera) y paso holgado hasta el rodamiento 2
+        translate([0, 0, -1]) cylinder(d = seat, h = mid_brg_w + 1);
+        translate([0, 0, mid_brg_w - 0.01]) cylinder(d = seat + 0.35, h = s2_top - 2 * mid_brg_w + 0.02);
+        // rodamiento 2 (al final del cuello), tope de 1.5 mm y cono de 45° hacia el agujero de la 24T
+        translate([0, 0, s2_top - mid_brg_w]) cylinder(d = seat, h = mid_brg_w);
+        translate([0, 0, s2_top - 0.01]) cylinder(d1 = 19, d2 = mid_axle_d + 0.6, h = (19 - mid_axle_d - 0.6) / 2 + 0.02);
+        translate([0, 0, -1]) cylinder(d = mid_axle_d + 0.6, h = cp_len + 2);
+        translate([0, 0, -0.01]) cylinder(d1 = seat + 0.8, d2 = seat, h = 0.4);  // chaflán de entrada
+    }
+}
+
 // ---------------------------------------------------------------------
 //  Placas con rodamiento 6001 (orientación de impresión: cara exterior arriba)
 //  Local: x lateral, y = altura (Z del conjunto), z = grosor (z=plate_t exterior)
@@ -181,6 +240,9 @@ module plate(rear = false) {
         // alojamiento del rodamiento (abierto hacia fuera) + labio interior
         translate([0, shaft_z, plate_t - brg_w]) cylinder(d = brg_od + brg_fit, h = brg_w + 1);
         translate([0, shaft_z, -1]) cylinder(d = 22, h = plate_t + 2);
+        // eje intermedio M8 (colisos: abajo tensa la etapa 2)
+        hull() for (dz = [-mid_slot_down, mid_slot_up]) translate([0, z_mid + dz, -1])
+            cylinder(d = mid_axle_d + 0.4, h = plate_t + 2);
         // varillas separadoras M5
         for (p = spacer_xy) translate([p[0], p[1], -1]) cylinder(d = 5.4, h = plate_t + 2);
         // tornillos del pie (M4)
@@ -208,6 +270,15 @@ module plate(rear = false) {
 }
 
 module spacer()  { difference() { cylinder(d = 12, h = plate_gap); translate([0, 0, -1]) cylinder(d = 5.5, h = plate_gap + 2); } }
+module washer_8() { difference() { cylinder(d = 12.5, h = washer_t); translate([0, 0, -1]) cylinder(d = mid_axle_d + 0.4, h = washer_t + 2); } }
+// Anillo de retención impreso para el eje de 12 mm (abrazadera M3), sustituye al comprado
+module shaft_collar() {
+    difference() {
+        cylinder(d = 24, h = collar_w);
+        translate([0, 0, -1]) cylinder(d = shaft_d + bore_fit, h = collar_w + 2);
+        clamp_cut(24, shaft_d + bore_fit, 0, collar_w, 3);
+    }
+}
 module washer()  { difference() { cylinder(d = 17, h = washer_t); translate([0, 0, -1]) cylinder(d = shaft_d + 0.3, h = washer_t + 2); } }
 
 // ---------------------------------------------------------------------
@@ -455,6 +526,13 @@ module electronics_lid() {
 // ---------------------------------------------------------------------
 //  Conjunto (vista previa con motor, eje, rodamientos y correa simplificados)
 // ---------------------------------------------------------------------
+module belt_vis(y, za, ta, zb, tb) {
+    translate([0, y - belt_w / 2, 0]) rotate([-90, 0, 0]) linear_extrude(belt_w)
+        mirror([0, 1, 0]) difference() {
+            hull() { translate([0, za]) circle(d = gt2_pd(ta) + 1.4); translate([0, zb]) circle(d = gt2_pd(tb) + 1.4); }
+            hull() { translate([0, za]) circle(d = gt2_pd(ta) - 0.2); translate([0, zb]) circle(d = gt2_pd(tb) - 0.2); }
+        }
+}
 module place_front_plate() translate([0, plate_t, 0]) rotate([90, 0, 0]) plate(false);
 
 module assembly() {
@@ -469,23 +547,28 @@ module assembly() {
         difference() { cylinder(d = brg_od, h = brg_w); translate([0, 0, -1]) cylinder(d = shaft_d, h = brg_w + 2); }
     color("silver") for (y = [-washer_t - collar_w, Y_rear_out + washer_t]) translate([0, y, shaft_z]) rotate([-90, 0, 0])
         difference() { cylinder(d = 22, h = collar_w); translate([0, 0, -1]) cylinder(d = shaft_d, h = collar_w + 2); }
-    // polea grande: dientes centrados en el plano de la correa, buje hacia delante
-    hb = pulley_body_h(wheel_teeth);
-    color("orange") translate([0, belt_y + teeth_mid, shaft_z]) rotate([90, 0, 0]) pulley_80t();
+    // polea 80T: pestaña plana hacia delante, buje hacia atrás
+    color("orange") translate([0, Y_80_base, shaft_z]) rotate([-90, 0, 0]) pulley_80t();
+    // eje intermedio fijo (M8) con arandelas y polea doble
+    color("lightgray") translate([0, -6, z_mid]) rotate([-90, 0, 0]) cylinder(d = mid_axle_d, h = Y_rear_out + 18);
+    color("silver") for (y = [Y_front_in, Y_cp_rear + 0.5]) translate([0, y, z_mid]) rotate([-90, 0, 0]) washer_8();
+    color("darkorange") translate([0, Y_cp_rear, z_mid]) rotate([90, 0, 0]) pulley_72t_24t();
     // motor + polea
     mb = pulley_body_h(motor_teeth);
-    color("orange") translate([0, belt_y - teeth_mid, motor_z]) rotate([-90, 0, 0]) pulley_motor();
     mfd = gt2_od(motor_teeth) + 3;
-    motor_face = belt_y - teeth_mid + mb + (max(mfd, motor_shaft_d + 0.15 + 11) - mfd) / 2 + 9 + 0.5;
+    motor_face = motor_pulley_hub
+        ? belt1_y - teeth_mid + mb + (max(mfd, motor_shaft_d + 0.15 + 11) - mfd) / 2 + 9 + 0.5
+        : belt1_y + teeth_mid + 0.5;
+    if (motor_pulley_hub)
+        color("orange") translate([0, belt1_y - teeth_mid, motor_z]) rotate([-90, 0, 0]) pulley_motor();
+    else
+        color("orange") translate([0, belt1_y + teeth_mid, motor_z]) rotate([90, 0, 0]) pulley_motor();
     color("darkslategray") translate([0, motor_face, motor_z]) rotate([-90, 0, 0]) cylinder(d = motor_d, h = motor_len);
     color("tomato") translate([0, Y_rear_out, motor_z]) rotate([-90, 0, 0]) motor_clamp();
     color("tomato") translate([0, motor_face + motor_len + 22, motor_z]) rotate([90, 0, 0]) motor_fan_shroud();
-    // correa (simplificada)
-    color("black", 0.8) translate([0, belt_y - belt_w / 2, 0]) rotate([-90, 0, 0]) linear_extrude(belt_w)
-        mirror([0, 1, 0]) difference() {
-            hull() { translate([0, shaft_z]) circle(d = gt2_pd(wheel_teeth) + 1.4); translate([0, motor_z]) circle(d = gt2_pd(motor_teeth) + 1.4); }
-            hull() { translate([0, shaft_z]) circle(d = gt2_pd(wheel_teeth) - 0.2); translate([0, motor_z]) circle(d = gt2_pd(motor_teeth) - 0.2); }
-        }
+    // correas (simplificadas)
+    color("black", 0.8) belt_vis(belt1_y, z_mid, mid_big_teeth, motor_z, motor_teeth);
+    color("black", 0.8) belt_vis(belt2_y, shaft_z, wheel_teeth, z_mid, mid_small_teeth);
     // encoder
     color("purple") translate([0, Y_cap0, shaft_z]) rotate([-90, 0, 0]) magnet_cap();
     color("mediumpurple") translate([0, Y_rear_out, shaft_z - enc_h / 2]) encoder_bracket();
@@ -503,8 +586,10 @@ module assembly() {
 // ---------------------------------------------------------------------
 if (part == "assembly")               assembly();
 else if (part == "pulley_80t")        pulley_80t();
-else if (part == "pulley_20t")        pulley_motor(20);
-else if (part == "pulley_16t")        pulley_motor(16);
+else if (part == "pulley_motor")      pulley_motor();
+else if (part == "pulley_72t_24t")    pulley_72t_24t();
+else if (part == "washer_8")          washer_8();
+else if (part == "shaft_collar")      shaft_collar();
 else if (part == "plate_front")       plate(false);
 else if (part == "plate_rear")        plate(true);
 else if (part == "base")              base();
